@@ -1,122 +1,19 @@
-const STORAGE_KEY = "cliping-ai-phase1-projects";
-let selectedFile = null;
-let videoObjectUrl = null;
-let sourceType = "upload";
-
-const $ = (id) => document.getElementById(id);
-const readProjects = () => {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
-  catch { return []; }
-};
-const saveProjects = (items) => localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-
-function showToast(message) {
-  const toast = $("toast");
-  toast.textContent = message;
-  toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 2400);
-}
-
-function navigate(view) {
-  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
-  $(view + "-view").classList.add("active");
-  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === view));
-  if (view === "dashboard" || view === "projects") renderProjects();
-  window.scrollTo({top: 0, behavior: "smooth"});
-}
-document.querySelectorAll(".nav-item").forEach(b => b.addEventListener("click", () => navigate(b.dataset.view)));
-$("hero-new").addEventListener("click", () => navigate("new-project"));
-$("see-all").addEventListener("click", () => navigate("projects"));
-
-document.querySelectorAll(".source-tab").forEach(tab => {
-  tab.addEventListener("click", () => {
-    sourceType = tab.dataset.source;
-    document.querySelectorAll(".source-tab").forEach(t => t.classList.toggle("active", t === tab));
-    $("upload-source").classList.toggle("hidden", sourceType !== "upload");
-    $("link-source").classList.toggle("hidden", sourceType !== "link");
-  });
-});
-
-$("video-file").addEventListener("change", (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  if (!file.type.startsWith("video/")) {
-    showToast("Please choose a valid video file.");
-    event.target.value = "";
-    return;
-  }
-  selectedFile = file;
-  if (videoObjectUrl) URL.revokeObjectURL(videoObjectUrl);
-  videoObjectUrl = URL.createObjectURL(file);
-  $("video-preview").src = videoObjectUrl;
-  $("video-preview").classList.remove("hidden");
-  $("file-info").classList.remove("hidden");
-  $("file-info").textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
-  if (!$("project-name").value.trim()) $("project-name").value = file.name.replace(/\.[^/.]+$/, "");
-});
-
-function renderProjects() {
-  const projects = readProjects();
-  $("stat-projects").textContent = projects.length;
-  $("stat-videos").textContent = projects.length;
-  renderProjectTarget("recent-projects", projects.slice(0, 4));
-  renderProjectTarget("all-projects", projects);
-}
-
-function renderProjectTarget(targetId, projects) {
-  const target = $(targetId);
-  if (!projects.length) {
-    target.className = "project-list empty-state";
-    target.innerHTML = `<div class="empty-icon">▤</div><b>No projects yet</b><p>${targetId === "all-projects" ? "Your saved projects will appear here." : "Create your first project to get started."}</p>`;
-    return;
-  }
-  target.className = "project-list";
-  target.innerHTML = projects.map(p => `
-    <div class="project-row">
-      <div><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.sourceLabel)} · ${new Date(p.createdAt).toLocaleDateString()} · ${p.duration}s clips</small></div>
-      <div style="display:flex;align-items:center;gap:8px"><span class="project-tag">Saved · Phase 1</span><button class="delete-btn" data-delete="${p.id}" aria-label="Delete project">×</button></div>
-    </div>`).join("");
-  target.querySelectorAll("[data-delete]").forEach(btn => btn.addEventListener("click", () => {
-    saveProjects(readProjects().filter(p => p.id !== btn.dataset.delete));
-    renderProjects();
-    showToast("Project deleted.");
-  }));
-}
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-
-$("save-project").addEventListener("click", () => {
-  const name = $("project-name").value.trim();
-  if (!name) { $("form-message").textContent = "Please enter a project name."; return; }
-  let sourceLabel = "";
-  let sourceValue = "";
-  if (sourceType === "upload") {
-    if (!selectedFile) { $("form-message").textContent = "Please choose a video from your phone."; return; }
-    sourceLabel = "Uploaded file: " + selectedFile.name;
-    sourceValue = selectedFile.name;
-  } else {
-    const url = $("video-url").value.trim();
-    if (!url) { $("form-message").textContent = "Please paste a video link."; return; }
-    try { new URL(url); } catch { $("form-message").textContent = "Please enter a valid URL."; return; }
-    sourceLabel = "Link reference";
-    sourceValue = url;
-  }
-  const project = {
-    id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
-    name, sourceType, sourceLabel, sourceValue,
-    duration: Number($("clip-duration").value),
-    language: "English", clipCount: "AI finds suitable moments",
-    workflow: "Review before download",
-    createdAt: new Date().toISOString()
-  };
-  const projects = readProjects();
-  projects.unshift(project);
-  saveProjects(projects);
-  $("form-message").textContent = "Project saved successfully.";
-  showToast("Project saved. AI processing will be added in a later phase.");
-  renderProjects();
-  setTimeout(() => navigate("projects"), 450);
-});
-
-renderProjects();
+import { FFmpeg } from "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js";
+import { toBlobURL } from "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js";
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
+const $=id=>document.getElementById(id);let file=null,ff=null,asr=null,clips=[];
+env.allowLocalModels=false;env.useBrowserCache=true;
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));$("upload").classList.toggle("hidden",b.dataset.tab!=="upload");$("youtube").classList.toggle("hidden",b.dataset.tab!=="youtube")});
+$("file").onchange=e=>{file=e.target.files[0];if(!file)return;if(!file.type.startsWith("video/")){alert("Choose a video file");file=null;return}$("meta").textContent=file.name+" · "+(file.size/1048576).toFixed(1)+" MB";$("preview").src=URL.createObjectURL(file);$("preview").classList.remove("hidden");$("analyse").disabled=false};
+$("openyt").onclick=()=>{let u=$("yturl").value.trim();if(!/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(u)){alert("Enter a valid YouTube URL");return}window.open(u,"_blank","noopener");alert("YouTube opened. This URL is a reference only; upload an authorised video file to create clips.")};
+function status(s,d,p){$("progress").classList.remove("hidden");$("stage").textContent=s;$("detail").textContent=d;$("pct").textContent=p+"%";$("bar").style.width=p+"%"}
+async function loadFF(){if(ff?.loaded)return;ff=new FFmpeg();let b="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";await ff.load({coreURL:await toBlobURL(b+"/ffmpeg-core.js","text/javascript"),wasmURL:await toBlobURL(b+"/ffmpeg-core.wasm","application/wasm")})}
+async function loadASR(){if(asr)return asr;asr=await pipeline("automatic-speech-recognition","Xenova/whisper-tiny.en",{quantized:true,progress_callback:p=>{if(p.status==="progress")status("Downloading Whisper model",p.file||"Model download",Math.min(35,Math.round((p.progress||0)*.35)))}});return asr}
+async function wavToFloat(buf){let ctx=new(window.AudioContext||window.webkitAudioContext)(),a=await ctx.decodeAudioData(buf.slice(0)),src=a.getChannelData(0),step=a.sampleRate/16000,out=new Float32Array(Math.ceil(src.length/step));for(let i=0;i<out.length;i++){let p=i*step,l=Math.floor(p),h=Math.min(l+1,src.length-1),f=p-l;out[i]=src[l]*(1-f)+src[h]*f}await ctx.close();return out}
+function score(t){let s=0;if(/\?/.test(t))s+=2;if(/why|secret|mistake|never|best|worst|truth|surprise|imagine|because|problem|solution|important|remember|learn|believe|actually|finally|incredible/i.test(t))s+=3;if(/you|your|i think|the reason|here's|this is how|what happened/i.test(t))s++;if(t.length>75)s++;if(t.length<22)s-=2;return s}
+function mm(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0")}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function pick(chunks,dur,len,max){let cand=[];for(let st=0;st+len<=dur;st+=Math.max(8,Math.floor(len/3))){let rel=chunks.filter(c=>c.timestamp&&c.timestamp[1]>=st&&c.timestamp[0]<=st+len),txt=rel.map(c=>c.text||"").join(" ").trim();if(txt.length<55)continue;cand.push({start:st,end:st+len,text:txt,score:rel.reduce((n,c)=>n+score(c.text||""),0)+Math.min(5,txt.split(/\s+/).length/35)})}cand.sort((a,b)=>b.score-a.score);let out=[];for(let x of cand){if(out.every(y=>Math.abs(y.start-x.start)>=len*.75))out.push(x);if(out.length>=max)break}return out.sort((a,b)=>a.start-b.start).map((x,i)=>({...x,id:i+1,keep:true}))}
+function render(){ $("results").classList.remove("hidden");$("clips").innerHTML=clips.map(c=>`<div class="clip"><div class="clip-head"><b>Moment ${c.id} · ${mm(c.start)}–${mm(c.end)}</b><span class="score">Score ${c.score}</span></div><p>${esc(c.text.slice(0,420))}</p><label><input type="checkbox" checked data-keep="${c.id}"> Keep this clip</label><button data-export="${c.id}">Export MP4</button><div id="out-${c.id}"></div></div>`).join("");document.querySelectorAll("[data-keep]").forEach(x=>x.onchange=()=>{let c=clips.find(y=>y.id==x.dataset.keep);c.keep=x.checked});document.querySelectorAll("[data-export]").forEach(x=>x.onclick=()=>exportClip(+x.dataset.export))}
+async function exportClip(id){let c=clips.find(x=>x.id===id);if(!c?.keep)return;try{status("Exporting clip "+id,"Keep this tab open.",0);await loadFF();let ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,""),input="input."+ext,out="clip-"+id+".mp4";await ff.writeFile(input,new Uint8Array(await file.arrayBuffer()));await ff.exec(["-ss",String(c.start),"-i",input,"-t",String(c.end-c.start),"-vf","scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280","-r","30","-c:v","libx264","-preset","ultrafast","-crf","26","-c:a","aac","-b:a","128k","-movflags","+faststart",out]);let data=await ff.readFile(out),url=URL.createObjectURL(new Blob([data.buffer],{type:"video/mp4"})),a=document.createElement("a");a.href=url;a.download="cliping-ai-"+id+".mp4";a.click();$(`out-${id}`).innerHTML=`<video controls playsinline src="${url}"></video>`;status("Export complete","MP4 downloaded.",100)}catch(e){console.error(e);alert("Export failed. Try a smaller video or another browser. "+e.message);status("Export failed",e.message,0)}}
+$("analyse").onclick=async()=>{if(!file)return;$("analyse").disabled=true;try{status("Loading FFmpeg","Preparing video tools.",3);await loadFF();let ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,""),input="source."+ext;await ff.writeFile(input,new Uint8Array(await file.arrayBuffer()));status("Extracting audio","Creating 16 kHz mono WAV.",12);await ff.exec(["-i",input,"-vn","-ac","1","-ar","16000","-c:a","pcm_s16le","speech.wav"]);let wav=await ff.readFile("speech.wav");status("Preparing audio","Decoding speech track.",36);let audio=await wavToFloat(wav.buffer),model=await loadASR();status("Transcribing English","Whisper is analysing speech. This may take several minutes on a phone.",42);let result=await model(audio,{chunk_length_s:30,stride_length_s:5,return_timestamps:true}),chunks=result.chunks||[];if(!chunks.length)throw Error("No timestamped English speech found. Try clear English speech.");let dur=Number($("preview").duration)||Math.max(...chunks.map(x=>x.timestamp?.[1]||0));clips=pick(chunks,dur,+$("length").value,+$("max").value);if(!clips.length)throw Error("Not enough speech for clips. Try a longer video.");status("Suggestions ready","Review moments below and export approved clips.",100);render()}catch(e){console.error(e);status("Analysis failed",e.message,0);alert("Analysis failed: "+e.message+" — Try a short 2–5 minute MP4 with clear English speech.")}finally{$("analyse").disabled=false}};

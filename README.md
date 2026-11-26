@@ -1,38 +1,16 @@
-# CLIPING AI — Phase 1
+# CLIPING AI Phase 2
 
-A mobile-first front-end prototype for an AI video clipping workspace.
+This is a browser-local prototype: local video upload, FFmpeg.wasm audio extraction, Whisper Tiny English transcription, transcript-heuristic moment ranking, manual review and 9:16 MP4 export.
 
-## Phase 1 features
-- Responsive dashboard for Android and desktop browsers
-- Create a project using a video selected from the phone
-- Local video preview (the file is not uploaded to a server)
-- Save project metadata in browser localStorage
-- Paste and save a source URL as a reference
-- Project list and delete action
-- English / custom-best-moments / review workflow defaults
+## YouTube links
+A pasted YouTube URL is opened/saved as a reference only. This app intentionally does not download arbitrary YouTube streams or bypass access controls. For your own videos, download the original via YouTube Studio, then upload that file. For another creator's content, obtain permission and an authorised source file.
 
-## Important limitations
-This is the Phase 1 workspace only. It does **not** yet:
-- Download or import videos from YouTube or other websites
-- Transcribe speech
-- Detect interesting moments
-- Cut/export clips
-- Generate captions or AI hooks
+## Update GitHub from Android
+1. Open your `cliping-ai` repository.
+2. Add file -> Upload files.
+3. Upload these four files from this folder, replacing existing files.
+4. Commit changes to `main`.
+5. Wait for GitHub Pages to redeploy, then refresh the site.
 
-Those are later development phases. A URL is currently saved as a reference only. Only use videos you own or have permission to edit.
-
-## Run locally
-Open `index.html` in a modern browser. For best results, publish the files with GitHub Pages or Cloudflare Pages.
-
-## Publish with GitHub Pages (mobile-friendly route)
-1. Create a GitHub account and a new public repository named `cliping-ai`.
-2. Upload `index.html`, `styles.css`, `app.js`, and this README to the repository root.
-3. Open repository Settings → Pages.
-4. Under Build and deployment, choose Deploy from a branch.
-5. Choose `main` and `/ (root)`, then Save.
-6. Wait for the published Pages URL to appear.
-
-You can also deploy the static files using Cloudflare Pages. Do not upload private videos into the code repository.
-
-## Privacy note
-Project metadata is stored in the current browser's localStorage. The selected video is previewed using a temporary local browser URL and is not sent to a server. Clearing browser site data may remove saved projects.
+## Limits
+First load downloads FFmpeg WASM and Whisper model from public CDNs. Internet is needed. Start with 2–5 minute MP4; mobile RAM, battery and browser tab suspension can interrupt work. This is not a server-backed hybrid backend yet; it is local processing with a hybrid-ready architecture. Moment ranking is a transparent heuristic, not a trained viral predictor. Export center-crops to 9:16 but does not yet track speakers or burn captions. Never publish API keys in this public repository. Use videos you own or are authorised to edit.
